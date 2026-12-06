@@ -83,6 +83,36 @@ class StickerContentProviderAndConverterTest {
   }
 
   @Test
+  fun converterDecodesAndConvertsFromContentResolverUri() {
+    val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+    val converter = AndroidStickerImageConverter(context.contentResolver)
+
+    val tempPng = java.io.File.createTempFile("sticker_uri_test_", ".png", context.cacheDir)
+    val source = createColorfulNoisyBitmap(width = 900, height = 600)
+    try {
+      tempPng.outputStream().use { out ->
+        source.compress(Bitmap.CompressFormat.PNG, 100, out)
+      }
+      val uri = Uri.fromFile(tempPng)
+
+      val stickerOutcome = converter.convert(uri)
+      assertTrue("Expected Success from convert(uri), got $stickerOutcome", stickerOutcome is ConversionOutcome.Success)
+      val webp = (stickerOutcome as ConversionOutcome.Success).converted.webpBytes
+      assertEquals("RIFF", String(webp, 0, 4, Charsets.US_ASCII))
+      assertEquals("WEBP", String(webp, 8, 4, Charsets.US_ASCII))
+      assertTrue(webp.size in 12..WhatsAppLimits.MAX_STICKER_BYTES)
+
+      val trayOutcome = converter.convertTrayImage(uri)
+      assertTrue("Expected Success from convertTrayImage(uri), got $trayOutcome", trayOutcome is com.stickermaker.whatsapp.data.TrayConversionOutcome.Success)
+      val tray = (trayOutcome as com.stickermaker.whatsapp.data.TrayConversionOutcome.Success).trayPngBytes
+      assertTrue(tray.size in 8..WhatsAppLimits.MAX_TRAY_ICON_BYTES)
+    } finally {
+      source.recycle()
+      tempPng.delete()
+    }
+  }
+
+  @Test
   fun contentProviderServesDynamicallyCreatedPacksWithExactWhatsAppContract() {
     val context = ApplicationProvider.getApplicationContext<android.content.Context>()
     val authority = BuildConfig.CONTENT_PROVIDER_AUTHORITY
