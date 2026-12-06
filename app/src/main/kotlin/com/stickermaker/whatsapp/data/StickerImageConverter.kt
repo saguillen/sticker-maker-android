@@ -160,9 +160,10 @@ class AndroidStickerImageConverter(
   private fun decodeBounds(uri: Uri): Pair<Int, Int>? {
     val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     return try {
-      contentResolver.openInputStream(uri)?.use { stream ->
-        BitmapFactory.decodeStream(stream, null, options)
-      } ?: return null
+      val stream = contentResolver.openInputStream(uri) ?: return null
+      stream.use {
+        BitmapFactory.decodeStream(it, null, options)
+      }
       if (options.outWidth > 0 && options.outHeight > 0) {
         options.outWidth to options.outHeight
       } else {
